@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Zona Prioritas Vektor Malaria &amp; DBD — Kabupaten Pesawaran (IK-11)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">IK-11</div>
+      <div>
+        <h1>WebGIS Zona Prioritas Pengendalian Vektor Malaria &amp; DBD</h1>
+        <p class="subtitle">Kabupaten Pesawaran &middot; DSS Berbasis Habitat Fisik &amp; Variabilitas Curah Hujan (S1 Ilmu Komputer FMIPA Unila)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="dbStatusBadge" class="status-badge demo" title="Status koneksi database">🟡 Mode Demo Lokal</span>
+      <button class="btn btn-primary" onclick="openTab('crud')">+ Input / CRUD Data 2026</button>
+      <button class="btn btn-outline" onclick="openModal('modalInfo')">ℹ️ Metodologi &amp; Sumber</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="peta" onclick="openTab('peta')">🗺️ Peta &amp; DSS</button>
+        <button class="tab-btn" data-tab="grafik" onclick="openTab('grafik')">📈 Tren</button>
+        <button class="tab-btn" data-tab="analisis" onclick="openTab('analisis')">🎯 Radius</button>
+        <button class="tab-btn" data-tab="crud" onclick="openTab('crud')">✏️ CRUD</button>
+      </nav>
+
+      <!-- TAB 1: PETA & TIME SLIDER -->
+      <section id="tab-peta" class="tab-panel active">
+        <div class="card">
+          <label class="section-label">Pilih Peta Wajib (P1–P5)</label>
+          <select id="mapModeSelect" class="select-input">
+            <option value="P4" selected>P4 — Zona Prioritas Pengendalian Vektor (Manual, 3 Kelas)</option>
+            <option value="P5">P5 — Variabilitas Curah Hujan Tahunan (Equal Interval, 5 Kelas)</option>
+            <option value="P3">P3 — Kepadatan Penduduk per Kecamatan (Quantile, 5 Kelas)</option>
+            <option value="P2">P2 — Sebaran Jenis Habitat Fisik Vektor (Categorized, 5 Kategori)</option>
+            <option value="P1">P1 — Lokasi Administrasi 11 Kecamatan Kabupaten Pesawaran</option>
+          </select>
+        </div>
+
+        <div class="card slider-card">
+          <div class="slider-header">
+            <span class="section-label">Periode Runtun Waktu</span>
+            <span id="activeYearBadge" class="year-badge">2025</span>
+          </div>
+          <div class="slider-row">
+            <button id="playBtn" class="btn-icon" title="Putar animasi waktu">▶</button>
+            <input type="range" id="yearSlider" min="0" max="4" value="4" step="1" />
+          </div>
+          <div id="yearTicks" class="year-ticks"></div>
+        </div>
+
+        <div class="card">
+          <label class="section-label">Layer Overlay Spasial</label>
+          <label class="check-row"><input type="checkbox" id="toggleHabitat" /> Habitat Fisik Vektor (176 Poligon RBI + Digitasi)</label>
+          <label class="check-row"><input type="checkbox" id="toggleTelantar" checked /> Fokus 26 Tambak Telantar (Digitasi Mandiri IK-11)</label>
+          <label class="check-row"><input type="checkbox" id="toggleLaporan" checked /> Titik Laporan Survei Lapangan (Database)</label>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box high">
+            <div class="kpi-val" id="kpiTinggi">0</div>
+            <div class="kpi-lbl">Prioritas Tinggi</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val" id="kpiHujan">0</div>
+            <div class="kpi-lbl">Rata2 Hujan (mm)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val" id="kpiKasus">0</div>
+            <div class="kpi-lbl">Kasus Malaria+DBD</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val" id="kpiTopKec">-</div>
+            <div class="kpi-lbl">Skor Tertinggi</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <span class="section-label">Peringkat DSS 11 Kecamatan (<span id="rankYearLbl">2025</span>)</span>
+          </div>
+          <div class="table-wrap">
+            <table class="rank-table">
+              <thead>
+                <tr>
+                  <th>Kecamatan</th>
+                  <th>Hujan</th>
+                  <th>Skor</th>
+                  <th>Kelas</th>
+                </tr>
+              </thead>
+              <tbody id="rankTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GRAFIK TREN & DETAIL DSS -->
+      <section id="tab-grafik" class="tab-panel">
+        <div class="card">
+          <label class="section-label">Pilih Kecamatan untuk Grafik Tren</label>
+          <select id="chartKecSelect" class="select-input"></select>
+        </div>
+        <div class="card">
+          <div id="dssSummaryBox" class="dss-box">Klik salah satu kecamatan di peta atau pilih dari daftar di atas.</div>
+        </div>
+        <div class="card">
+          <span class="section-label">Tren Curah Hujan (mm) &amp; Skor Prioritas Multi-Periode</span>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="card">
+          <span class="section-label">Kontribusi 5 Parameter Skor Berbobot</span>
+          <div class="chart-box"><canvas id="paramChart"></canvas></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ANALISIS SPASIAL BUFFER / RADIUS -->
+      <section id="tab-analisis" class="tab-panel">
+        <div class="card">
+          <span class="section-label">Query Spasial: Buffer / Radius &amp; Point-in-Polygon</span>
+          <p class="hint">Uji jangkauan terbang nyamuk vektor (500 m – 2.000 m) dari titik mana saja di peta untuk mendeteksi kecamatan, jumlah habitat, dan rekomendasi intervensi.</p>
+          <label class="field-lbl">Radius Buffer (meter)</label>
+          <select id="radiusSelect" class="select-input">
+            <option value="500">500 m (Zona Risiko Tinggi Anopheles/Aedes)</option>
+            <option value="1000" selected>1.000 m (Zona Risiko Sedang)</option>
+            <option value="1500">1.500 m (Zona Penyangga Maksimal)</option>
+            <option value="2000">2.000 m (Cakupan Luas)</option>
+          </select>
+          <div class="btn-row">
+            <button id="btnPickRadius" class="btn btn-primary" onclick="toggleRadiusMode()">🎯 Klik Lokasi di Peta</button>
+            <button class="btn btn-outline" onclick="clearRadiusAnalysis()">Bersihkan</button>
+          </div>
+          <div id="radiusResult" class="result-box">Belum ada titik dianalisis. Klik tombol <b>Klik Lokasi di Peta</b> lalu klik area di Kabupaten Pesawaran.</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CRUD DATA DINAMIS -->
+      <section id="tab-crud" class="tab-panel">
+        <div class="card">
+          <span class="section-label">1. CRUD Data Periode (Demo Live 2026)</span>
+          <p class="hint">Tambah, ubah, atau hapus data curah hujan &amp; kasus per kecamatan. Peta, skor prioritas, dan grafik tren langsung berubah secara real-time!</p>
+          <button class="btn btn-accent full-w" onclick="batchInsertDemo2026()">⚡ Tambah Cepat 1 Periode Baru (Tahun 2026 — 11 Kecamatan)</button>
+          <div class="divider-text">atau tambah / ubah manual 1 kecamatan</div>
+          <form id="formPeriode" class="crud-form">
+            <div class="form-grid-2">
+              <div>
+                <label class="field-lbl">Kecamatan</label>
+                <select id="crudKec" class="select-input" required></select>
+              </div>
+              <div>
+                <label class="field-lbl">Tahun</label>
+                <input type="number" id="crudTahun" class="text-input" value="2026" min="2020" max="2035" required />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label class="field-lbl">Curah Hujan (mm/thn)</label>
+                <input type="number" id="crudHujan" class="text-input" step="0.1" value="3450" required />
+              </div>
+              <div>
+                <label class="field-lbl">PHBS / CTPS (%)</label>
+                <input type="number" id="crudPhbs" class="text-input" step="0.1" value="80.0" min="0" max="100" required />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label class="field-lbl">Kasus DBD</label>
+                <input type="number" id="crudDbd" class="text-input" value="55" min="0" required />
+              </div>
+              <div>
+                <label class="field-lbl">Kasus Malaria</label>
+                <input type="number" id="crudMalaria" class="text-input" value="1200" min="0" required />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">💾 Simpan (Tambah / Ubah)</button>
+              <button type="button" class="btn btn-danger" onclick="deleteSelectedPeriod()">🗑️ Hapus Tahun Ini</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <span class="section-label">2. CRUD Titik Laporan Survei Habitat</span>
+          <form id="formLaporan" class="crud-form">
+            <input type="hidden" id="lapId" />
+            <label class="field-lbl">Nama Lokasi Temuan</label>
+            <input type="text" id="lapNama" class="text-input" placeholder="Misal: Tambak Telantar Desa Sidodadi" required />
+            <div class="form-grid-2">
+              <div>
+                <label class="field-lbl">Jenis Habitat</label>
+                <select id="lapJenis" class="select-input">
+                  <option>Tambak Terlantar</option>
+                  <option>Tambak</option>
+                  <option>Empang</option>
+                  <option>Rawa</option>
+                  <option>Sungai</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-lbl">Status Risiko</label>
+                <select id="lapRisiko" class="select-input">
+                  <option>Tinggi</option>
+                  <option>Sedang</option>
+                  <option>Rendah</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label class="field-lbl">Latitude</label>
+                <input type="number" id="lapLat" class="text-input" step="0.000001" value="-5.545000" required />
+              </div>
+              <div>
+                <label class="field-lbl">Longitude</label>
+                <input type="number" id="lapLon" class="text-input" step="0.000001" value="105.240000" required />
+              </div>
+            </div>
+            <button type="button" id="btnPickCoord" class="btn btn-outline full-w" onclick="toggleCoordPickMode()">📍 Ambil Koordinat dari Klik Peta</button>
+            <label class="field-lbl">Catatan Lapangan</label>
+            <input type="text" id="lapCatatan" class="text-input" placeholder="Keterangan jentik / kondisi genangan..." />
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">💾 Simpan Titik</button>
+              <button type="button" class="btn btn-outline" onclick="resetLaporanForm()">Reset</button>
+            </div>
+          </form>
+          <div id="laporanList" class="laporan-list"></div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="map-stage">
+      <div id="map"></div>
+      <div class="north-arrow" title="Arah Utara">
+        <svg viewBox="0 0 40 52" width="34" height="44">
+          <polygon points="20,4 30,36 20,28 10,36" fill="#0f172a"/>
+          <polygon points="20,4 30,36 20,28" fill="#dc2626"/>
+          <text x="20" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">U</text>
+        </svg>
+      </div>
+      <div id="legendBox" class="legend-box"></div>
+      <div id="toast" class="toast"></div>
+    </section>
+  </main>
+
+  <!-- MODAL METODOLOGI & SUMBER DATA -->
+  <div id="modalInfo" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalInfo')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Metodologi DSS &amp; Sumber Data Resmi</h2>
+        <button class="btn-icon" onclick="closeModal('modalInfo')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><b>Pengguna Keputusan (DSS):</b> Dinas Kesehatan &amp; Puskesmas Kabupaten Pesawaran untuk penentuan zona prioritas fogging, larvasidasi, dan PSN 3M Plus.</p>
+        <p><b>Rumus Skor Prioritas Berbobot (0–100):</b></p>
+        <ul>
+          <li><b>30%</b> — Luas Permukiman Terpapar Buffer 500 m Habitat Fisik (Analisis Spasial UTM 48S)</li>
+          <li><b>25%</b> — Incidence Rate (IR) Gabungan Malaria &amp; DBD per 10.000 Penduduk</li>
+          <li><b>20%</b> — Curah Hujan Tahunan CHIRPS v3.0 (Dinamis Multi-Periode 2021–2025+)</li>
+          <li><b>15%</b> — Kepadatan Penduduk per Kecamatan (jiwa/km&sup2;)</li>
+          <li><b>10%</b> — Invers Indeks Hidup Sehat / CTPS-PHBS (%)</li>
+        </ul>
+        <p><b>Klasifikasi Prioritas (Manual 3 Kelas):</b> Rendah (&lt; 35), Sedang (35–60), Tinggi (&ge; 60).</p>
+        <p><b>Sumber Data &amp; CRS (EPSG:4326 / EPSG:32748):</b></p>
+        <ul>
+          <li>Batas 11 Kecamatan &amp; Unsur Fisik: <a href="https://tanahair.indonesia.go.id/portal-web/" target="_blank">RBI BIG Skala 1:50.000 (Ina-Geoportal)</a></li>
+          <li>Penduduk, Kasus Malaria/DBD, CTPS-PHBS: <a href="https://pesawarankab.bps.go.id/id" target="_blank">BPS Kabupaten Pesawaran Dalam Angka 2026</a> &amp; Dinkes Pesawaran</li>
+          <li>Curah Hujan Spasial 2021–2025: <a href="https://www.chc.ucsb.edu/data/chirps3" target="_blank">CHIRPS v3.0 (UCSB)</a> &amp; validasi <a href="https://dataonline.bmkg.go.id/dataonline-home" target="_blank">BMKG Stasiun Klimatologi Lampung</a></li>
+          <li>Layer Digitasi Mandiri: 26 Poligon Tambak Telantar Pesisir Teluk Pandan oleh <b>Kelompok IK-11</b> (Fiki Sulistiawan, Dinda Shaumi Salsabila, Iqlima Juliana).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script src="js/config.js"></script>
+  <script src="js/data_fallback.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/crud.js"></script>
+</body>
+</html>
