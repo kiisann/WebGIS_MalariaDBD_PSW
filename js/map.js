@@ -52,7 +52,7 @@ function initMap() {
   });
   const esriStreet = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
   attribution: "&copy; Esri | RBI BIG, BPS Pesawaran 2026, CHIRPS v3.0"
-  });
+});
 
   esriStreet.addTo(map);
   L.control.layers({ "Peta Jalan (Esri)": esriStreet, "Citra Satelit (Esri)": sat, "OpenStreetMap": osm }, null, { position: "topright" }).addTo(map);
@@ -175,11 +175,15 @@ function renderKecamatanLayer() {
           <button class="btn btn-primary full-w" style="margin-top:8px;" onclick="selectKecForChart('${p.wadmkc}')">📈 Lihat Grafik Tren &amp; DSS</button>
         </div>
       `);
-      layer.on("click", () => {
-        if (!S.radiusMode && !S.coordPickMode) {
-          S.selectedKec = p.wadmkc;
-          document.getElementById("chartKecSelect").value = p.wadmkc;
+      layer.on("click", (e) => {
+        if (S.radiusMode || S.coordPickMode) {
+          L.DomEvent.stopPropagation(e);
+          layer.closePopup();
+          handleMapClick(e);
+          return;
         }
+        S.selectedKec = p.wadmkc;
+        document.getElementById("chartKecSelect").value = p.wadmkc;
       });
     }
   }).addTo(map);

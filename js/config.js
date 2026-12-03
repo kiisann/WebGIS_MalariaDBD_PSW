@@ -3,8 +3,8 @@
 // Isi SUPABASE_URL dan SUPABASE_ANON_KEY dari Project Settings > API di Supabase
 // =====================================================================
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://wizchzfpgvyaajseyzgt.supabase.co",       // Contoh: "https://xxxxxxxxxxxx.supabase.co"
-  SUPABASE_ANON_KEY: "sb_publishable_jVW8pFbWwhNvdmatNy2SeQ_EeldZHUp",  // Contoh: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  SUPABASE_URL: "https://wizchzfpgvyaajseyzgt.supabase.co",    
+  SUPABASE_ANON_KEY: "sb_publishable_jVW8pFbWwhNvdmatNy2SeQ_EeldZHUp",  
 
   // Bobot 5 parameter skor prioritas (total = 1.00)
   WEIGHTS: {
